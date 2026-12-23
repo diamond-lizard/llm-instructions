@@ -1,4 +1,10 @@
 * Troubleshooting tips
+Rules for maintaining this file:
+- Do not modify this file without the user's explicit permission. This includes adding, editing, reordering, and removing tips.
+- Keep every tip general enough to apply to any investigation, in any project or field.
+- Do not include project-specific information, such as the names, paths, tools, settings, or policies of a particular project. Record such lessons in that project's own notes instead.
+- Do not include historical information, such as descriptions of past incidents, dates, or the reason a tip was added. State only the lesson.
+- Do not duplicate information. Before proposing a new tip, check all existing tips. If one already covers the lesson, propose an improvement to that tip instead.
 ** 1. When Harm Is Ongoing, Contain It Before Finding the Cause
 A live failure may keep damaging data, spreading, or blocking users while you investigate. You can often limit the harm without knowing the cause.
 *** Principle: Containment and diagnosis are separate jobs. Containment requires knowing only what is being harmed and what will stop it. (Tip #42 explains why containment does not end the investigation.)
