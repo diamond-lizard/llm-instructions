@@ -60,7 +60,7 @@ When logs are ambiguous, create a "trap." Writing small, aggressive diagnostic t
 *** When to use: When you have a hypothesis about what's going wrong but the existing logs don't confirm or deny it. A trap converts a hypothesis into a testable prediction.
 ** 9. Trace the Lifecycle, Not the Error Location
 Don't focus on where the error is reported. Instead, find where the problematic value is *created*, *assigned*, and *used*. The root cause is usually upstream of where symptoms appear.
-*** Action: In code, search for all assignment sites, not just the line the error mentions. In systems, trace the request or data through every component it passes through, not just the one that reported the failure. When a candidate explanation predicts effects at a different level or dimension from the visible observation, use tip #36 to choose the level at which to trace.
+*** Action: In code, search for all assignment sites, not just the line the error mentions. In systems, trace the request or data through every component it passes through, not just the one that reported the failure.
 *** Goal: Understand the full journey of the data or object before deciding where to intervene.
 ** 10. Map All Possibilities Before Fixing
 Before adding any fix, enumerate every value or state the problematic element can hold across all code paths. Write them down explicitly.
@@ -88,10 +88,6 @@ Zero results can also mean the event was never recorded in the data source you'r
 Before adding diagnostics incrementally, map out the complete data flow and instrument every stage simultaneously.
 *** Principle: Incremental debugging (add one print, run, add another, run) wastes cycles. A single test run with visibility into all stages reveals the failing boundary immediately.
 *** Action: Identify all transformation stages, add logging at each boundary in one edit, then run once and analyze the full trace.
-*** Reconcile the Relationship at a Relevant Boundary
-Observing both sides of a boundary is not enough. State the expected relationship between the observations, including legitimate split, merge, filtering, delay, retry, duplication, sampling, cancellation, aggregation, change of identity, or expected random variation.
-**** Action: First define the comparison unit. Align scope, observation period, and completion state where possible; otherwise state and account for differences, including observation lag, incomplete outcomes, and unequal coverage. Use identities only when the process is expected to preserve them; otherwise compare justified keys, attributes, ranges, rates, or distributions. Separate outcomes explained by the expected relationship from the unexplained remainder.
-Treat an unexplained remainder as positive evidence that the expected relationship, the observations, or the process differ. Find the earliest observed boundary in the available evidence where the difference appears, then test whether it clusters along a dimension relevant to a candidate explanation, such as time, sequence, group, category, or position. This narrows the search but does not identify the causal boundary or where the cause originated. Use the shape of the difference to choose the next discriminating test, not as proof of a cause. If candidate explanations predict effects at different levels, see tip #36.
 ** 16. Binary Search the Pipeline
 When data flows through N stages and output is wrong, don't debug linearly from stage 1. Start at the middle stage.
 *** Principle: If the middle stage shows correct data, the bug is downstream. If wrong, it's upstream. This finds the failing stage in log(N) steps instead of N.
@@ -128,12 +124,10 @@ Before implementing a fix, ask: "Does this hypothesis fully account for every ob
 *** Principle: A correct root-cause hypothesis must explain all the evidence. If your theory explains why output looks wrong but not why a function returns zero results, the theory is incomplete — and any fix based on it will not resolve the real problem.
 *** Action: Before writing any fix, list every observed symptom. Check each one against your hypothesis. If any symptom remains unexplained, keep investigating instead of implementing a partial fix.
 *** Anti-pattern: Observing that component A has a plausible defect, fixing it, and discovering the real failure was in component B — which you never examined because the defect in A seemed like a sufficient explanation.
-*** Parallel-work corollary
-When an investigation is split, assign responsibility for testing whether the combined findings explain the full symptom and whether any handoff remains unexamined. Separate complete-looking reports do not compose into an end-to-end explanation by themselves.
 ** 24. Absence of Evidence Is Not Evidence of Absence
 When an investigation finds no trace of an event in a data source, the instinct is to conclude the event didn't happen. This is only valid if the data source has proven, complete coverage for that class of event. Systems often have multiple overlapping telemetry layers (e.g., edge logs, gateway logs, application logs, audit logs), each with different coverage boundaries. An event blocked at an upstream layer may never reach a downstream layer's telemetry, creating an architectural blind spot that looks like "the event didn't happen." (This is the deeper principle behind tip #6's coverage requirement and tip #14's second case.)
 *** Principle: "I didn't find it" means "it's not in this source," not "it didn't occur." Treat zero results from a single source as a partial answer, not a definitive one.
-*** Action: Before concluding that an event didn't happen, enumerate every system in the request/data path that could record it. Check each layer, starting from the outermost (closest to the origin). Only conclude "it didn't happen" when every layer agrees. If the source may contain the evidence under another representation, see tip #28. If candidate explanations operate at a different level or dimension from the reported observation, see tip #36.
+*** Action: Before concluding that an event didn't happen, enumerate every system in the request/data path that could record it. Check each layer, starting from the outermost (closest to the origin). Only conclude "it didn't happen" when every layer agrees.
 *** Anti-pattern: Finding zero results in a single telemetry source, then constructing an elaborate alternative theory (proxy issues, network failures, client bugs) to explain the absence. The simplest explanation for "not in this layer" is often "recorded in a different layer."
 ** 25. Seek Disconfirming Evidence After Forming a Hypothesis
 Once you have a plausible hypothesis, the natural tendency is to seek evidence that confirms it. Every observation gets interpreted through the lens of the current theory. This confirmation bias can lead you to build an internally consistent but completely wrong narrative.
@@ -153,12 +147,12 @@ One confirmed instance proves that something can happen. It does not prove that 
 ** 28. Zero Results Can Mean the Question Is Wrong
 An empty result does not always mean the evidence is absent. It can also mean the search was framed too narrowly, too precisely, or against the wrong representation of the thing being sought. When a targeted lookup returns nothing, broaden the search first and verify how the evidence is actually recorded before concluding it is missing. (This complements tip #14, where the data exists but fails the filter, and tip #24, where the data exists in a different source. Here, the data exists in the same source but under a different name or structure.)
 *** Principle: A failed lookup is evidence about the search method as much as about the underlying reality.
-*** Action: If a precise search returns nothing, retry with a broader, less constrained search built from the most literal identifying details, then refine once you find how the evidence appears. If repeated variations of the same lookup stop adding information, state the narrow claim that the search supports, then change the question, representation, unit of analysis, or evidence source. Exhausting one search strategy does not exhaust the investigation. Stop when another available test would not materially reduce the uncertainty relevant to the decision, and state the remaining uncertainty explicitly.
-*** Anti-pattern: Treating exhaustion of one lookup, representation, level, or source as exhaustion of the investigation.
+*** Action: If a precise search returns nothing, retry with a broader, less constrained search built from the most literal identifying details, then refine once you find how the evidence appears.
+*** Anti-pattern: Treating zero results from one narrowly constructed search as proof that no record exists.
 ** 29. Order Tests by Information Per Effort (Cheapest Hypothesis-Halving Test First)
 Debugging efficiency depends less on which tests you run than on the order you run them in. The most common time sink is iterating expensively inside one hypothesis before running the cheap test that would have eliminated half the possibilities at once.
 *** Principle: A five-minute test that rules out an entire category is worth more than an hour of variations within a single theory. The best next test maximizes (hypotheses eliminated / cost), not (confidence gained in the theory you already favor).
-*** Action: Before acting on any hypothesis, enumerate the candidate causes and the tests available. For each test, estimate how much of the space it eliminates and what it costs, then run the highest-ratio test first. Two moves are almost always high-ratio: resolving the fault to a concrete location (tip #21) and diffing against a known-good baseline (tip #17). When repeated searches continue to answer the same narrow question, use tip #28 to change the question or representation before spending more effort.
+*** Action: Before acting on any hypothesis, enumerate the candidate causes and the tests available. For each test, estimate how much of the space it eliminates and what it costs, then run the highest-ratio test first. Two moves are almost always high-ratio: resolving the fault to a concrete location (tip #21) and diffing against a known-good baseline (tip #17).
 *** Anti-pattern: Running a long sequence of same-subsystem tweaks - each a full investigate-test cycle - while a single cheaper test that would have redirected the whole investigation sits un-run.
 ** 30. Ineffective Fixes Are Evidence
 A change that produces no effect is not a wasted step - it is a measurement. Repeated no-ops carry information about where the cause is *not*.
@@ -170,86 +164,123 @@ Making the visible symptom disappear is seductive and creates pressure to stop. 
 *** Principle: "Symptom resolved" and "cause found" are different states. A workaround suppresses one manifestation; the root cause can still produce others. Distinct-looking symptoms - even ones separated in time or spanning different domains - may share a single upstream cause.
 *** Action: After any fix, ask "did I remove the *cause*, or just this *symptom*?" If it is a workaround, keep the root cause open. When a new symptom appears, first ask whether it could share a cause with an earlier "resolved" one before treating it as independent. (Complements tip #11, fix at the source; and tip #23, verify the hypothesis explains the full failure.)
 *** Anti-pattern: Declaring victory when the symptom vanishes, discarding the investigation, then starting a fresh unrelated-looking investigation later for what turns out to be the same root cause.
-** 32. Name-Based Search Finds Names, Not Actors
-When searching for what performs an action — who calls a function, who
-writes a file, who invalidates a cache — text and name search has a
-structural blind spot: the same actor is referenced under different
-names through aliases, re-exports, wrappers, dependency injection, and
-registries.
-*** Principle
-A name search enumerates references through the mapping the search
-assumes. Zero results for "who performs X" means "no reference under
-these names," not "nothing performs X."
-*** Action
-Enumerate the indirection mechanisms of the language or framework
-(import aliases, re-exports, wrappers, injected references) and search
-those too, or search for the action's observable effects instead of its
-name. Read the body of any reset, init, or refresh function near the
-symptom path before concluding what it preserves or clears.
-*** Anti-pattern
-Concluding "only A and B invalidate the cache" from a caller search on
-one function name, when a dozen call sites reach it through an aliased
-import.
-** 33. Described Behavior Is Not Behavior
-Comments, documentation, changelogs, and dashboards are claims about
-intended or historical behavior, not observations of current behavior.
-Divergence occurs in both directions: code can fail to do what the docs
-promise, and a comment can misdescribe what the adjacent code executes.
-*** Principle
-Any description that is load-bearing for a conclusion is a claim
-requiring verification against the current artifact — one hop of
-reading or one discriminating test. A verified divergence between
-description and behavior is itself a finding, not a tiebreaker.
-*** Action
-Before citing a comment or doc line as the account of what code does,
-read what the code actually does. When docs and behavior diverge,
-record the divergence alongside the bug: a promise the implementation
-does not keep is part of the defect.
-*** Anti-pattern
-Citing a code comment ("this mirrors the reset flow, minus one step")
-as the authoritative account of what the adjacent calls execute,
-without reading their bodies.
-** 34. Verification Re-Attaches When a Claim Leaves You
-Advice, summaries, and filed reports are new claims even when assembled
-from previously verified facts. The connection between two verified
-facts is itself an unverified claim until it has been checked.
-*** Principle
-Verification performed at discovery time does not transfer to
-composition time. The moment a claim is composed into advice or an
-artifact that another party will act on, the checks that conclusion
-stands on must be re-run.
-*** Action
-Before sending analysis or advice that depends on recalled facts,
-re-run the specific checks the conclusion rests on — especially the
-read path that the advice tells someone else to rely on. Carry
-confidence labels into the artifact; a caveat stated in conversation
-but dropped from the filed text is a claim promoted without evidence.
-*** Anti-pattern
-Advising "put the config at <dir>/settings.conf; the test points that
-option at the temp directory" from memory, when the lookup path in
-context reads a process-global resolver that the option never reaches.
-** 35. Confirm the Artifact You Read Is the Artifact That Runs
-Source read from a branch, docs from a website, and config samples may
-not correspond to the installed build or live configuration.
-Conclusions about "the system" are conclusions about a version.
-*** Principle
-Pin provenance before diagnosing. Match the running version or build to
-the source and documentation being read, and re-check the match after
-any upgrade or reinstall.
-*** Action
-Compare version output, build timestamps, and tag-pinned source
-references against each other before relying on static reading for
-dynamic claims. When the running artifact cannot be inspected, label
-every version-sensitive conclusion as provisional.
-*** Anti-pattern
-Diagnosing against the latest branch while the deployed binary is two
-releases old — or reading current source for an install that was last
-touched before the relevant feature existed.
-** 36. Choose the Unit of Analysis That Discriminates Between Hypotheses
-An outcome may be reported at one level while candidate explanations predict differences at another. One observation may reflect a group-level process, while a healthy aggregate may conceal a local pattern. This complements tip #9's lifecycle trace and tip #15's boundary map by asking where competing explanations make different predictions.
-*** Principle
-For each remaining hypothesis, analyze the evidence at the level or along the dimension where that hypothesis makes a discriminating prediction. Do not infer individual behavior from an aggregate or an aggregate pattern from one individual.
-*** Action
-For each hypothesis, name the unit in which the observation or question is framed, the process, condition, or decision proposed as an explanation, and the unit, level, or dimension at which it predicts a difference. Compare like with like using cases, baselines, counterfactuals, rates, or distributions as appropriate. If the comparison cannot distinguish the remaining hypotheses, change the level or dimension and test again. Do not require a complete population when a bounded and genuinely comparable set can answer the question.
-*** Anti-pattern
-Continuing at the visible unit when the hypothesis predicts differences at another level or dimension, or treating evidence at one level as if it automatically applies at another.
+** 32. When Harm Is Ongoing, Contain It Before Finding the Cause
+A live failure may keep damaging data, spreading, or blocking users while you investigate. You can often limit the harm without knowing the cause.
+*** Principle: Containment and diagnosis are separate jobs. Containment requires knowing only what is being harmed and what will stop it. (Tip #31 explains why containment does not end the investigation.)
+*** Action: Ask what is getting worse and how fast. If it takes only moments, save the evidence that would be lost (tip #34). Then take the least drastic step that stops the harm, and prefer one that you can reverse: pause the job that writes bad data, take the faulty unit out of service, divert traffic, or return to the last good version. Before returning to an older version, check that it can read data written since. Confirm that the harm has stopped, and record what you did.
+*** Anti-pattern: Studying the cause while damage continues, or taking a more drastic step than the harm requires.
+** 33. Define Exactly What Fails and What Does Not
+"It is broken" and "the network is down" are interpretations, not observations. The real failure may be narrower, wider, or somewhere else.
+*** Principle: The line between affected and unaffected cases points toward the cause. If everyone in one building is affected and nobody elsewhere is, ask what that building alone depends on. (Tip #17 compares a working case with a failing one; this tip finds the cases worth comparing.)
+*** Action: See the failure yourself, or get the exact error, time, and steps. State in one sentence what you expected and what happened. Then find the most similar cases that still work: other users, machines, locations, inputs, or times. Where it is safe, swap one part at a time and see what the failure follows. If a disk error moves with the disk to another port, suspect the disk. If it stays with the port, suspect the port, its cable, or what lies behind it. If it disappears, suspect a loose connection or an intermittent fault.
+*** Anti-pattern: Investigating the reporter's diagnosis instead of the symptom, or assuming that everyone is affected because one person is.
+** 34. Save the Evidence Before Restarting or Cleaning Up
+Restarting, cleaning up, or retrying can erase the only copy of the evidence. A failure that you cannot examine again must be reconstructed from memory.
+*** Principle: The exact input, state, and output of a failure are worth more than any description of them. They let you test a hypothesis now and confirm the fix later.
+*** Action: Save the most perishable evidence first: running processes, memory, open connections, queue contents, and logs that will soon be overwritten. Check that capturing it will not pause or overload a live system. Then save the failing input, versions, configuration, and complete output. If several identical units are failing, take one out of service for study while you restore the others. Protect the copy, because it may contain passwords or personal data. Test the proposed fix against the preserved case.
+*** Anti-pattern: Restarting to see whether the problem goes away, then having nothing left to investigate when it does.
+** 35. Check Whether the Problem Is Already Known
+Others may have met the same failure, or may be dealing with it now. A provider's outage can look exactly like a fault of your own.
+*** Principle: Finding an existing diagnosis can cost far less than producing a new one. However, the same error message can have different causes.
+*** Action: Search service announcements, lists of known problems, and past incident records for the exact symptom and version. Remove private details before searching or posting in public. Ask the people who run the affected part or last worked on it. Before using a published remedy, check that its conditions match yours.
+*** Anti-pattern: Investigating a documented problem from the beginning, or applying a remedy only because the error message matches.
+** 36. Start With the Earliest Failure
+After one step fails, later steps may run on missing or damaged results and report errors of their own.
+*** Principle: Order in time helps separate a failure from its consequences. The earliest failure is usually the one least affected by others, but the earliest report may not come from the earliest failure. (Tip #11 looks for a shared cause; this tip uses time to decide where to start.)
+*** Action: Find the earliest abnormal event by time, which may not be the first one displayed. Allow for different clocks and time zones when comparing machines. Ask whether that event could result from something that reported later or not at all: a caller with a short timeout may report an error before the service it is waiting for. If the event also appears in successful runs, it may be harmless, or it may need a second condition to cause a failure. Resolve the failure that led to the others, then run again before interpreting what remains.
+*** Anti-pattern: Starting with the most prominent error when it only reports the consequences of an earlier one.
+** 37. Diagnose From the Complete, Raw Artifact
+What a tool displays may differ from what exists. Viewers wrap, truncate, reformat, and decode. They rarely reveal invisible characters, unusual line endings, or letters that only look alike. Copying or passing data through another tool may drop trailing whitespace or change its encoding.
+*** Principle: A display is an interpretation of the data. Two things that look identical can differ, and a view that looks complete can be missing the part that matters.
+*** Action: When appearance and behavior disagree, inspect the original at the lowest useful level: exact bytes, lengths, checksums, or an unformatted dump. Check for truncation or omission notices, and retrieve the missing part before drawing a conclusion.
+*** Anti-pattern: Declaring an input correct because it looks right on screen.
+** 38. Know What Your Diagnostics Change
+Looking at a system can alter it. Opening a missing file or database may create it, reading a value may trigger evaluation, a query may warm a cache, and added logging may change timing.
+*** Principle: A diagnostic can create the very state it reports. Unless you know what it changes, you cannot tell its effects from the original problem.
+*** Action: Prefer read-only access and passive inspection, and work on a copy when you can. Before running a diagnostic, ask what it could create, modify, load, or delay. If the symptom changes when you observe it, treat that as a clue about timing, initialization, or state.
+*** Anti-pattern: Finding an empty resource and treating it as the cause when your own diagnostic created it.
+** 39. Check That Your Evidence Is Current and From the Right Place
+Observations expire. Other people, processes, and your own earlier actions can change a system between the moment you look and the moment you act. Output from an earlier run can also be mistaken for the current result.
+*** Principle: A decision is only as current as the observation behind it. Positions, counts, identifiers, and "it was running a minute ago" are especially easy to invalidate.
+*** Action: For each log, result, or report, confirm which machine, file, or record it describes and when it was produced. Do not combine observations from different moments as if they described one state. Immediately before making a change, reread the state it depends on. Where possible, use a mechanism that rejects the change if that state has moved on.
+*** Anti-pattern: Diagnosing from an old result, or applying a correct change to a location identified from an old snapshot.
+** 40. Know What a Status Actually Reports
+A success or failure status answers a narrow question, and often not the one you are asking. Some tools report "no match" or "different" as a failure. A sequence of steps may report only the status of its last step. A service may report success for accepting a request that it later fails to process, or return a success code with an error in the body.
+*** Principle: "The answer is no," "the check could not run," and "the work failed" are three different outcomes. Treating them as one creates both false alarms and hidden failures.
+*** Action: Find out what each status value means and which step produced it. Record the status of every step that matters, and handle an expected "no" separately from an error. Where success may mean only that a request was accepted, or where the reply can contain its own error, check the reply and the final result too.
+*** Anti-pattern: Investigating a "failure" that was a correct negative answer, or trusting an overall success that hid an earlier error.
+** 41. Before Retrying, Find Out What Already Happened
+An operation that reports failure may have completed fully, partly, or not at all. The error may come from a later step, such as reading the reply, after the change itself succeeded. A timeout tells you only that no answer arrived in time.
+*** Principle: The reported outcome and the resulting state are separate facts. Retrying without knowing the state can duplicate the change, corrupt data, or destroy evidence.
+*** Action: If repeating the operation is known to be safe, even while the first attempt may still be running, repeat it. Otherwise, find out whether it is still running; after a timeout it may finish later. Once it has stopped, inspect the affected state through an independent read and determine which effects took place. Then either complete the missing work, or return to a known state and start again.
+*** Anti-pattern: Running the whole operation again without knowing whether repeating it is safe.
+** 42. When Documentation and Behavior Disagree, Suspect Both
+Documentation can be outdated, describe another version, or promise something the implementation does not do. The implementation can also be wrong.
+*** Principle: Documentation says what should happen. An observation shows what happened once, in one version and configuration. Neither settles which one is correct. (Tip #3 covers consulting documentation and tip #18 covers reading the implementation; this tip covers a conflict between them.)
+*** Action: Reread the exact passage and check that it describes the version and settings in use. Then repeat the observation with the simplest request that still shows the conflict. Use the observed behavior to explain the current failure. Before relying on it or changing it, check the change history or ask the maintainers which behavior is intended.
+*** Anti-pattern: Treating documentation as proof of what a system does, or one response as proof of what it is meant to do.
+** 43. When It Works Here but Not There, Test It There
+Something that works in one place may be unavailable in another that looks equivalent. A new session, child process, scheduled job, service account, container, or machine may have different paths, permissions, variables, versions, and loaded state.
+*** Principle: Success depends on the surrounding context as well as on the command or code. Context is often inherited only in part, or not at all. (Tip #17 compares a working and a failing environment; this tip covers testing inside the failing one.)
+*** Action: Where it is safe, reproduce the operation in the exact context where it fails: same user, launcher, environment, and working location. If you cannot work there directly or safely, make the failing operation report its own user, location, versions, and relevant variables, leaving out secret values. Check what each name resolves to there. Establish required state explicitly instead of assuming that it carries over.
+*** Anti-pattern: Dismissing a failure with "it works when I run it myself."
+** 44. When Steps Fail Only Together, Check What Enforces Their Order
+Steps that exchange no data directly can still depend on each other through a file, a stored record, or an external system. Writing one step before another does not guarantee that it finishes first.
+*** Principle: Order is guaranteed only where something enforces it. A sequence that worked once may have worked by luck. (Tip #5 covers contention for shared resources; this tip covers missing order.)
+*** Action: In a test environment, run the steps one at a time in the intended order, starting from a clean state. If the failure remains, it does not need overlap: check the intended order and what the earlier step leaves behind. If it disappears, start clean again and run them in the opposite order. If that fails, even with a different error, one step depends on the other: check what makes it wait in normal use. If both orders work, the failure needs the steps to overlap: suspect contention or a race (tip #5). If the failure is intermittent, repeat each order several times. Where order is missing, make it explicit, and wait for confirmed completion rather than for a fixed delay.
+*** Anti-pattern: Running steps together because neither mentions the other, or treating one successful run as proof that the order is safe.
+** 45. When Something Fails at the Same Size, Count, or Duration, Look for a Limit
+Fixed ceilings on size, depth, length, duration, or number of items can turn a small, correct change into a failure. The latest change may only have used up the last of the remaining room.
+*** Principle: Near a limit, the change that triggers the failure and the cause of the failure may be different things. Slow growth stays invisible until the boundary is crossed. (Tip #5 covers resources that run out intermittently under load; this tip covers fixed ceilings that fail consistently once crossed.)
+*** Action: Note the exact size, count, or duration at which the failure occurs. A constant value suggests a limit, especially a round number or one near a power of two, such as 30 seconds, 255 characters, or 64 KB. Check the limits of every layer involved. The one reached first applies, and it may not have the lowest number, because layers can measure different things, such as encoded and decoded size. Compare current usage with each limit. Confirm a suspected limit by testing just below and just above it, using different data, because one bad item at that position looks the same as a limit. Do this only where exceeding the limit can do no harm. Then fix the growth or the design, or raise the limit deliberately, and leave usable headroom.
+*** Anti-pattern: Trimming just enough to pass, so that the next small change fails in the same way.
+** 46. When Something Is Refused or Silently Blocked, Find the Rule
+Firewalls, permission systems, validators, and policy checks refuse actions by design. A refusal may be correct, may come from an overly broad rule, or may concern something incidental to your request. Some safeguards block silently, so a refusal can look like a timeout, a missing resource, or lost data.
+*** Principle: A refusal describes the safeguard's rule, not necessarily a fault in the thing refused. Rules inferred from past refusals are usually incomplete.
+*** Action: Note how the request fails. A quick refusal usually means that something answered; silence until a timeout can mean that something discarded the request or that the target is unreachable. Check the logs of each safeguard on the path to find which one acted and what it matched, then read the rule itself. If you can see neither the log nor the rule, send the safeguard's owner the exact request, time, and error, leaving out secret values. Correct the request, use the approved route, or ask the rule's owner to change it.
+*** Anti-pattern: Trying variations until one gets through, or disabling the safeguard to make the error disappear.
+** 47. When Something Unrelated Breaks After a Change, Look for the Connection
+People tend to check the feature they were working on. Regressions often appear elsewhere, in something that depended on the detail that changed.
+*** Principle: The reach of a change is determined by its dependents, not by its purpose. Even wording, ordering, defaults, and timing can be relied upon by something else.
+*** Action: Confirm that the failure began after the change. Where it is safe, undo the change, check that the undo took effect, and see whether the failure goes away. If it remains, either the change is not responsible or it left something behind, such as altered data. If it goes away, chance or a restart during the undo may be the reason, so make the change again where a failure can do no harm (tip #54). Unless you have ruled the change out, list what the failing part depends on, including shared configuration, libraries, data, and services. Compare that list with everything that changed (tip #17). Then work from the other side: for each change, find what uses the changed item, consumes its output, or relies on when it runs. Test any connection you find directly.
+*** Anti-pattern: Rejecting a change as the possible cause because it "has nothing to do with" the area that failed.
+** 48. When Something Is Slow, Find Where the Time Goes
+Slowness often produces no error to follow, and the busiest component is not always the one causing the delay.
+*** Principle: Elapsed time is spent either working or waiting. A component that waits for a lock, a disk, or a reply can look idle while everything behind it is slow. A step that is quick in itself can still cause a long delay if work queues up for it.
+*** Action: Time one slow operation from start to finish, then divide that time among its steps. For the largest share, find out whether it is work or waiting, and what it waits for. Check whether it is one long delay or many short ones: a thousand quick database queries can take longer than one slow query. On a live system, use measurements that add little load.
+*** Anti-pattern: Adding capacity or tuning a familiar component before measuring where the time goes.
+** 49. The Test Itself Is a Suspect
+A failing test shows that the test and the system disagree. It does not show which one is wrong. Setup, sample data, expectations, and the test tool can all contain faults.
+*** Principle: Only the intended behavior can decide between a test and the system. A test's setup can also describe a situation that could never occur, even when each of its inputs is valid alone.
+*** Action: First establish the intended behavior from its specification or its owner. Confirm that the test expects that behavior, that it reaches it, and that its setup is possible as a whole, including any values supplied by default. If an earlier version of the system passed the test, run the test against it again. If it now fails there too, suspect the test, its data, or its environment before the latest system change. Where it is safe, also perform the same operation without the test, matching its inputs, settings, and environment as closely as you can. If it then behaves correctly, find out what still differs, such as timing, repetition, or leftover state, before deciding which side is wrong.
+*** Anti-pattern: Changing correct behavior to satisfy a faulty test, or weakening a correct test to make it pass.
+** 50. Prove That a Check Can Fail Before Trusting Its Pass
+A check that examines nothing, reads the wrong target, or ignores its own findings can report success forever.
+*** Principle: A pass is informative only if the check would have failed had the problem been present. A failure is informative only if the check passes when all is well.
+*** Action: Where it can do no harm, run the check on a known-good case and on a known-bad case that differs in one respect. Confirm that the first passes and that the second fails for the expected reason. Add a harmless near miss to expose a rule that is too broad. If the bad case passes, find out whether the check received the input, examined it, and reported what it found.
+*** Anti-pattern: Concluding that a problem is fixed because a check passes, without ever having seen that check detect the problem.
+** 51. A Pass Covers Only What Was Checked
+Every check has a scope. Success on one variant does not establish success on the rest, and a fragment that is sound in isolation may fail when assembled. A matching total can hide one missing item and one unexpected item.
+*** Principle: The thing you verify must be the thing that will be used, not a fragment, draft, or substitute. Checking a substitute can produce false failures as well as false passes.
+*** Action: Verify the complete, final form with a kind of check that exercises the behavior in question. List every variant that matters, and check each one. After a copy, migration, or transfer, compare the items themselves: match them by a stable identifier, compare their contents, and report missing, unexpected, and altered items separately.
+*** Anti-pattern: Treating success on the parts, on one variant, or on a matching total as proof that the whole is correct.
+** 52. Before Judging a Fix, Confirm That It Is in Effect
+A fix can be written but not deployed, deployed but not loaded, overridden by other configuration, or later reverted.
+*** Principle: A fix affects only the systems that are using it. Writing or deploying it does not prove that any system is.
+*** Action: Before judging whether a fix works, verify that the affected system is using it: check the loaded version, effective configuration, start time, or a behavior that only the fixed version shows. If in doubt, make a harmless, easily recognized change in the same place. If it does not appear, the system either is not using that place or has not loaded the change yet. If it does appear, still check that nothing overrides the fix. Remove the change afterwards.
+*** Anti-pattern: Rejecting a correct hypothesis because its fix "did not help," when the fix was never running. (Rule this out before applying tip #30.)
+** 53. Undo Each Failed Attempt Before Trying the Next
+Unsuccessful experiments leave things behind: altered settings, temporary files, partial edits, disabled features, and extra logging. These become new variables in the investigation.
+*** Principle: Each test should differ from a known state only by the change, or group of changes, that you mean to test. Accumulated remnants make both failures and successes impossible to attribute.
+*** Action: Keep a list of every change made while investigating. Undo each failed fix before trying the next, unless it is containing ongoing harm (tip #32) or separate evidence shows that it corrects a real fault. Logging that is still useful can stay until the end. If a change cannot be undone safely, record the new state and use it as the starting point. A failure with two causes may not improve until both are fixed. Verify that each undo worked. Once the problem is solved, confirm that the fix works from a clean state without the leftovers.
+*** Anti-pattern: Stacking speculative changes until the problem disappears, then keeping all of them because nobody knows which one mattered.
+** 54. Show That the Fix, Not Chance, Removed the Failure
+Failures can stop on their own. Load falls, a restart clears bad state, or the triggering input stops arriving.
+*** Principle: A failure that is absent after a change was not necessarily removed by it. If a failure occurs at random in one attempt out of ten, about 30 clean attempts in a row are needed before luck becomes an unlikely explanation.
+*** Action: Find out how often the failure occurred before the fix, and under what conditions, from existing records or a safe reproduction. Do not let a harmful failure continue just to measure it. After the fix, repeat the same conditions for about three times the usual number of attempts, or length of time, between failures. If failures came in bursts or only on certain occasions, count those occasions instead of individual attempts. In a safe environment, also remove the fix, confirm that the failure returns, and then restore the fix. If you can do neither, describe the fix as unconfirmed and keep watching.
+*** Anti-pattern: Closing an intermittent problem after one clean run.
+** 55. When a Problem Returns, Strengthen the Prevention
+When the same failure happens again although a remedy was in place, the remedy may have been too weak. A reminder, for example, works only when someone recalls it at the right moment.
+*** Principle: Prevention that depends on memory is weaker than prevention built into the system.
+*** Action: Confirm that the cause is the same, and rule out a masked cause (tip #31) and an inactive fix (tip #52). Then define the whole class of failure that the remedy should have prevented. Make the mistake impossible, detect it automatically, or make the safe way the default. If only a manual step is possible, attach it to the point where the mistake occurs.
+*** Anti-pattern: Responding to each recurrence with another warning about the same mistake.
